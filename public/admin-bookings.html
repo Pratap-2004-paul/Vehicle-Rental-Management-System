@@ -45,77 +45,158 @@
 <script src="js/api.js"></script>
 <script src="js/auth.js"></script>
 <script src="js/toast.js"></script>
+
 <script>
 requireAdmin();
 
 async function loadBookings() {
-  const wrap = document.getElementById('tableWrap');
-  try {
-    const bookings = await api.get('/bookings');
-    if (!bookings.length) { wrap.innerHTML = '<div class="empty-state">No bookings yet.</div>'; return; }
+    const wrap = document.getElementById('tableWrap');
 
-    wrap.innerHTML = `
-      <table>
-        <thead><tr><th>#</th><th>Customer</th><th>Vehicle</th><th>Dates</th><th>Amount</th><th>Status</th><th>Action</th></tr></thead>
-        <tbody>
-          ${bookings.map((b, i) => `
-            <tr>
-              <td>${i+1}</td>
-              <td>${b.user?.name || '—'}</td>
-              <td>${b.vehicle?.name || '—'}</td>
-              <td>${formatDate(b.pickup_date)} - ${formatDate(b.return_date)}</td>
-              <td>₹${Number(b.total_amount).toLocaleString('en-IN')}</td>
-              <td><span class="pill pill-${b.status}">${b.status}</span></td>
-                            <td>${actionButtons(b)}</td>
-            </tr>`).join('')}
-        </tbody>
-      </table>`;
-  } catch (e) {
-    wrap.innerHTML = '<div class="empty-state">Could not load bookings.</div>';
-  }
+    try {
+        // Admin-specific API endpoint
+        const response = await api.get('/admin/bookings');
+
+        // Extract bookings from the API response
+        const bookings = response.bookings || [];
+
+        if (!bookings.length) {
+            wrap.innerHTML = '<div class="empty-state">No customer bookings found.</div>';
+            return;
+        }
+
+        wrap.innerHTML = `
+            <div style="overflow-x:auto;">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>Customer</th>
+                            <th>Vehicle</th>
+                            <th>Pickup Location</th>
+                            <th>Dates</th>
+                            <th>Amount</th>
+                            <th>Status</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${bookings.map((b, i) => `
+                            <tr>
+                                <td>${i + 1}</td>
+                                <td>
+                                    <strong>${b.user?.name || 'Unknown'}</strong><br>
+                                    <small>${b.user?.email || ''}</small>
+                                </td>
+                                <td>${b.vehicle?.name || 'Unknown Vehicle'}</td>
+                                <td>${b.pickup_location || '—'}</td>
+                                <td>
+                                    ${formatDate(b.pickup_date)} -
+                                    ${formatDate(b.return_date)}
+                                </td>
+                                <td>₹${Number(b.total_amount || 0).toLocaleString('en-IN')}</td>
+                                <td>
+                                    <span class="pill pill-${b.status}">
+                                        ${b.status || 'Unknown'}
+                                    </span>
+                                </td>
+                                <td>${actionButtons(b)}</td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table>
+            </div>
+            <p style="margin-top:15px;color:var(--text-muted);">
+                Total bookings: ${bookings.length}
+            </p>
+        `;
+
+    } catch (e) {
+        console.error('Loading bookings failed:', e);
+
+        wrap.innerHTML = `
+            <div class="empty-state">
+                Could not load bookings. Please check your admin login and API.
+            </div>
+        `;
+    }
 }
 
 async function setStatus(id, status) {
-  try {
-    await api.put('/bookings/' + id + '/status', { status });
-    if (typeof showToast === 'function') showToast('Booking updated', 'success');
-    loadBookings();
-  } catch (e) {
-    if (typeof showToast === 'function') showToast(e.message || 'Could not update booking', 'error');
-    else alert(e.message || 'Could not update booking');
-  }
+    try {
+        await api.put('/bookings/' + id + '/status', { status });
+
+        if (typeof showToast === 'function') {
+            showToast('Booking status updated successfully', 'success');
+        }
+
+        await loadBookings();
+
+    } catch (e) {
+        console.error('Status update failed:', e);
+
+        if (typeof showToast === 'function') {
+            showToast(e.message || 'Could not update booking', 'error');
+        } else {
+            alert(e.message || 'Could not update booking');
+        }
+    }
 }
 
-function formatDate(d) {
-  return new Date(d).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
-}
+function formatDate(date) {
+    if (!date) return '—';
 
-loadBookings();
+    const d = new Date(date);
+
+    if (isNaN(d.getTime())) return '—';
+
+    return d.toLocaleDateString('en-IN', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric'
+    });
+}
 
 function actionButtons(b) {
-  if (b.status === 'pending') {
-    return `
-      <button class="link-btn" onclick="setStatus(${b.id}, 'approved')">Approve</button>
-      <button class="link-btn" style="color:var(--danger); margin-left:8px;" onclick="setStatus(${b.id}, 'cancelled')">Reject</button>
-    `;
-  }
-  if (['approved', 'upcoming'].includes(b.status)) {
-    return `
-      <button class="link-btn" onclick="setStatus(${b.id}, 'completed')">Mark Completed</button>
-      <button class="link-btn" style="color:var(--danger); margin-left:8px;" onclick="cancelBooking(${b.id})">Cancel</button>
-    `;
-  }
-  return '<span style="color:var(--text-muted);">—</span>'; // already completed or cancelled — nothing left to do
+    if (b.status === 'pending') {
+        return `
+            <button class="link-btn"
+                onclick="setStatus(${b.id}, 'approved')">
+                Approve
+            </button>
+
+            <button class="link-btn"
+                style="color:var(--danger);margin-left:8px;"
+                onclick="setStatus(${b.id}, 'cancelled')">
+                Reject
+            </button>
+        `;
+    }
+
+    if (['approved', 'upcoming'].includes(b.status)) {
+        return `
+            <button class="link-btn"
+                onclick="setStatus(${b.id}, 'completed')">
+                Mark Completed
+            </button>
+
+            <button class="link-btn"
+                style="color:var(--danger);margin-left:8px;"
+                onclick="cancelBooking(${b.id})">
+                Cancel
+            </button>
+        `;
+    }
+
+    return '<span style="color:var(--text-muted);">—</span>';
 }
 
 async function cancelBooking(id) {
-  if (!confirm('Cancel this booking? The customer will see it as cancelled.')) return;
-  try {
+    if (!confirm('Cancel this booking?')) return;
+
     await setStatus(id, 'cancelled');
-  } catch (e) {
-    // setStatus already shows the error via alert/toast below
-  }
 }
+
+loadBookings();
 </script>
 </body>
 </html>

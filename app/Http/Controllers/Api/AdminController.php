@@ -74,6 +74,21 @@ class AdminController extends Controller
         return response()->json(['message' => 'Customer status updated', 'customer' => $customer]);
     }
 
+
+    // GET /api/admin/bookings
+public function bookings()
+{
+    $bookings = Booking::with(['user', 'vehicle'])
+        ->orderBy('created_at', 'desc')
+        ->get();
+
+    return response()->json([
+        'success' => true,
+        'total' => $bookings->count(),
+        'bookings' => $bookings
+    ]);
+}
+
         // GET /api/admin/payments
     public function payments()
     {

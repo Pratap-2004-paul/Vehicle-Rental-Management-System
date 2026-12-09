@@ -62,3 +62,56 @@ function renderNavbarAuthState() {
 }
 
 document.addEventListener('DOMContentLoaded', renderNavbarAuthState);
+
+document.addEventListener('DOMContentLoaded', () => {
+  document.querySelectorAll('.navbar').forEach((navbar, index) => {
+    if (!navbar.querySelector('.nav-links') && !navbar.querySelector('.nav-actions')) return;
+
+    const menuButton = document.createElement('button');
+    menuButton.type = 'button';
+    menuButton.className = 'menu-toggle';
+    menuButton.setAttribute('aria-label', 'Open navigation menu');
+    menuButton.setAttribute('aria-expanded', 'false');
+    menuButton.innerHTML = '<span aria-hidden="true">&#9776;</span>';
+    navbar.insertBefore(menuButton, navbar.querySelector('.nav-links') || navbar.querySelector('.nav-actions'));
+
+    menuButton.addEventListener('click', () => {
+      const isOpen = navbar.classList.toggle('is-open');
+      menuButton.setAttribute('aria-expanded', String(isOpen));
+      menuButton.setAttribute('aria-label', isOpen ? 'Close navigation menu' : 'Open navigation menu');
+      menuButton.innerHTML = `<span aria-hidden="true">${isOpen ? '&times;' : '&#9776;'}</span>`;
+    });
+
+    navbar.querySelectorAll('.nav-links a, .nav-actions a').forEach((link) => {
+      link.addEventListener('click', () => {
+        navbar.classList.remove('is-open');
+        menuButton.setAttribute('aria-expanded', 'false');
+        menuButton.setAttribute('aria-label', 'Open navigation menu');
+        menuButton.innerHTML = '<span aria-hidden="true">&#9776;</span>';
+      });
+    });
+
+    const layout = document.querySelector('.admin-layout, .dash-layout');
+    const sidebar = layout && layout.querySelector('.sidebar');
+
+    if (sidebar && !layout.querySelector('.sidebar-toggle')) {
+      if (!sidebar.id) {
+        sidebar.id = `dashboard-sidebar-${index + 1}`;
+      }
+
+      const sidebarButton = document.createElement('button');
+      sidebarButton.type = 'button';
+      sidebarButton.className = 'sidebar-toggle';
+      sidebarButton.textContent = 'Open dashboard menu';
+      sidebarButton.setAttribute('aria-controls', sidebar.id);
+      sidebarButton.setAttribute('aria-expanded', 'false');
+      layout.insertBefore(sidebarButton, sidebar);
+
+      sidebarButton.addEventListener('click', () => {
+        const isOpen = layout.classList.toggle('sidebar-open');
+        sidebarButton.setAttribute('aria-expanded', String(isOpen));
+        sidebarButton.textContent = isOpen ? 'Close dashboard menu' : 'Open dashboard menu';
+      });
+    }
+  });
+});

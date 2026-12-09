@@ -24,6 +24,19 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::put('/profile', [AuthController::class, 'updateProfile']);
     Route::put('/change-password', [AuthController::class, 'changePassword']);
 
+    // Route::get('/bookings', [BookingController::class, 'index']);
+    // Route::post('/bookings', [BookingController::class, 'store']);
+    // Route::get('/bookings/{id}', [BookingController::class, 'show']);
+    // Route::delete('/bookings/{id}', [BookingController::class, 'destroy']);
+
+    // Route::get('/bookings/{bookingId}/payment', [PaymentController::class, 'show']);
+    // Route::post('/bookings/{bookingId}/payment', [PaymentController::class, 'store']);
+    
+});
+
+// ---- Customer only ----
+Route::middleware(['auth:sanctum', 'customer'])->group(function () {
+
     Route::get('/bookings', [BookingController::class, 'index']);
     Route::post('/bookings', [BookingController::class, 'store']);
     Route::get('/bookings/{id}', [BookingController::class, 'show']);
@@ -31,7 +44,7 @@ Route::middleware('auth:sanctum')->group(function () {
 
     Route::get('/bookings/{bookingId}/payment', [PaymentController::class, 'show']);
     Route::post('/bookings/{bookingId}/payment', [PaymentController::class, 'store']);
-    
+
 });
 
 // ---- Admin only ----
@@ -40,6 +53,8 @@ Route::middleware(['auth:sanctum', 'admin'])->group(function () {
     Route::put('/vehicles/{id}', [VehicleController::class, 'update']);
     Route::delete('/vehicles/{id}', [VehicleController::class, 'destroy']);
 
+    // View all customer bookings
+    Route::get('/admin/bookings', [AdminController::class, 'bookings']);
     Route::put('/bookings/{id}/status', [BookingController::class, 'updateStatus']);
 
     Route::get('/admin/stats', [AdminController::class, 'stats']);
